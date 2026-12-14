@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Understanding Visual Attention During Digital Reading</title>
+    <style>
+      body { font-family: Georgia, serif; margin: 0; color: #1e293b; line-height: 1.7; }
+      header, nav, aside, footer { background: #f1f5f9; padding: 16px; }
+      .layout { display: grid; grid-template-columns: 1fr 260px; max-width: 1020px; margin: 24px auto; gap: 24px; }
+      article { padding: 0 16px; font-size: 19px; }
+      .ad-slot { border: 1px dashed #94a3b8; padding: 12px; margin: 16px 0; }
+      .hidden-menu { display: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Main navigation">
+        <a href="#home">Home</a> | <a href="#science">Science</a> | <a href="#about">About</a>
+      </nav>
+    </header>
+
+    <div class="layout">
+      <article>
+        <h1>Understanding Visual Attention During Digital Reading</h1>
+        <p>
+          Readers don't move their eyes smoothly across a line of text. Instead, human vision alternates
+          between rapid jumps called saccades and brief pauses known as fixations. During a fixation,
+          the eye captures sharp visual detail from a narrow span of characters around the focal point.
+        </p>
+        <div class="ad-slot">Sponsored content placeholder that should be ignored.</div>
+        <p>
+          Even in languages with accented words such as café, naïve, or résumé, modern Unicode word
+          segmentation preserves exact token boundaries. Accurate bounding rectangles let a reading
+          companion estimate which lines received attention without relying purely on scroll position.
+        </p>
+        <p>
+          When readers encounter dense passages, they frequently make short regressions to revisit an
+          earlier clause. Distinguishing genuine regressions from noisy webcam jitter requires both
+          careful spatial filtering and dispersion-based fixation detection.
+        </p>
+        <p>
+          Finally, calibration maps each person's unique eye geometry and head position onto browser
+          viewport coordinates. Recalibrating after resizing or zooming keeps line mapping dependable
+          throughout longer study sessions.
+        </p>
+      </article>
+
+      <aside role="complementary">
+        <h3>Related Links</h3>
+        <ul>
+          <li><a href="#a">Another unrelated link</a></li>
+          <li><a href="#b">Newsletter signup</a></li>
+        </ul>
+        <button type="button">Subscribe</button>
+      </aside>
+    </div>
+
+    <div class="hidden-menu">Hidden words that must never be counted.</div>
+    <footer>Copyright 2026 Test Corpus</footer>
+  </body>
+</html>

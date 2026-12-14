@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Reading Tracker Companion",
+  "version": "0.1.0",
+  "description": "Local-first article extraction and word geometry companion for the Reading Tracker desktop app.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Reading Tracker"
+  }
+}

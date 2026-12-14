@@ -1,0 +1,16 @@
+{
+  "name": "reading-tracker-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.305",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.3"
+  }
+}

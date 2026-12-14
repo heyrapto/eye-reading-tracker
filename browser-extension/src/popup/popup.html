@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reading Tracker</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div class="brand">
+          <span class="brand-orb"></span>
+          <h1>Reading Tracker</h1>
+        </div>
+        <span id="conn-badge" class="badge badge-muted">Checking...</span>
+      </header>
+
+      <section id="pair-section" class="card hidden">
+        <p class="hint">Enter the 6-character pairing code from the Reading Tracker desktop app.</p>
+        <label class="field">
+          <span>Desktop API URL</span>
+          <input id="api-url-input" type="text" value="http://127.0.0.1:8765" />
+        </label>
+        <label class="field">
+          <span>Pairing Code</span>
+          <input id="pairing-code-input" type="text" placeholder="e.g. AB12CD" maxlength="16" />
+        </label>
+        <button id="pair-btn" class="btn btn-primary">Connect Extension</button>
+      </section>
+
+      <section id="main-section" class="hidden">
+        <div class="card">
+          <div class="row">
+            <span class="label">Camera</span>
+            <span id="camera-status" class="value">Stopped</span>
+          </div>
+          <div class="row">
+            <span class="label">Gaze State</span>
+            <span id="tracking-status" class="value">Unknown</span>
+          </div>
+          <div class="row">
+            <span class="label">Calibration</span>
+            <span id="calibration-status" class="value">Uncalibrated</span>
+          </div>
+        </div>
+
+        <div id="camera-consent-card" class="card card-consent hidden">
+          <p id="camera-consent-title" class="consent-title">Camera Permission Needed</p>
+          <p id="camera-consent-copy" class="hint">
+            Enable local webcam tracking to calibrate and track reading. All processing stays on your Mac and no footage is ever saved.
+          </p>
+          <div class="actions-inline">
+            <button id="allow-camera-btn" class="btn btn-primary">Allow Camera &amp; Continue</button>
+            <button id="open-cam-settings-btn" class="btn btn-secondary hidden">Open Privacy Settings</button>
+            <button id="cancel-consent-btn" class="btn btn-secondary">Cancel</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <span class="label">Extraction</span>
+            <span id="extraction-status" class="value">Scanning...</span>
+          </div>
+          <div id="article-title" class="article-title">No article detected</div>
+          <div id="article-meta" class="meta">0 words</div>
+          <div class="actions-inline">
+            <button id="rescan-btn" class="btn btn-secondary">Rescan</button>
+            <button id="manual-select-btn" class="btn btn-secondary">Select Area</button>
+          </div>
+        </div>
+
+        <div class="card actions-stack">
+          <button id="camera-toggle-btn" class="btn btn-secondary">Enable Camera</button>
+          <button id="calibrate-btn" class="btn btn-secondary">9-Point Calibration</button>
+          <button id="start-btn" class="btn btn-primary">Start Reading</button>
+          <div id="active-controls" class="actions-inline hidden">
+            <button id="pause-btn" class="btn btn-secondary">Pause</button>
+            <button id="resume-btn" class="btn btn-primary hidden">Resume</button>
+            <button id="stop-btn" class="btn btn-danger">Stop Session</button>
+          </div>
+          <button id="disconnect-btn" class="btn btn-link">Disconnect</button>
+        </div>
+      </section>
+
+      <p id="error-banner" class="error hidden"></p>
+    </main>
+    <script type="module" src="dist/popup.js"></script>
+  </body>
+</html>

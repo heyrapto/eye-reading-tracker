@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dynamic Article &amp; Density Container Test Page</title>
+    <style>
+      body { font-family: sans-serif; max-width: 700px; margin: 30px auto; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <section class="story-body">
+      <h1>Dynamic Content Test</h1>
+      <p>
+        This page omits semantic article and main tags so density scoring or manual selection can be
+        verified directly in Chrome.
+      </p>
+      <p>
+        Dynamic articles sometimes append paragraphs after user interaction or lazy loading. The
+        content script observes mutations within the extracted root without rescanning unrelated menus.
+      </p>
+      <div id="dynamic-container"></div>
+      <button id="load-more" type="button">Load More Paragraphs</button>
+    </section>
+    <script>
+      document.getElementById("load-more").addEventListener("click", () => {
+        const p = document.createElement("p");
+        p.textContent = "Dynamically appended paragraph to test MutationObserver layout updates.";
+        document.getElementById("dynamic-container").appendChild(p);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+# Licensing Status & Decision Pending
+
+**Status:** Maintainer license selection pending (no open-source license has been formally adopted yet; all rights reserved by the project maintainer until an explicit SPDX license is chosen).
+
+## Dependency License Inventory
+
+Before selecting and distributing under a final SPDX license, note the licenses of direct dependencies:
+
+| Dependency | Role | License |
+|---|---|---|
+| `PySide6-Essentials` / `shiboken6` | Desktop GUI | **LGPL-3.0-only** or GPL-3.0-only (or Qt Commercial) |
+| `mediapipe` + `face_landmarker.task` | Facial & iris landmarks | Apache-2.0 |
+| `opencv-python` | Webcam capture | Apache-2.0 |
+| `numpy`, `scipy` | Numerical computing & filtering | BSD-3-Clause |
+| `fastapi`, `pydantic`, `pydantic-settings`, `uvicorn` | Local HTTP API & schemas | MIT / BSD-3-Clause |
+| `sqlalchemy`, `alembic` | SQLite ORM & migrations | MIT |
+| `httpx` | HTTP client (dev/tests) | BSD-3-Clause |
+| `@types/chrome`, `esbuild`, `typescript` | Extension dev tooling | MIT / Apache-2.0 |
+
+## Distribution Guidance
+
+Because `PySide6-Essentials` is licensed under **LGPLv3 / GPLv3**, any packaged distribution must comply with LGPLv3 obligations (e.g., dynamic linking and providing relinkable Qt/PySide6 libraries + license notices) or adopt a GPLv3-compatible or commercial Qt license.

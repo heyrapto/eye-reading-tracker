@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local app data / DB / secrets
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+*.token
+reading_tracker_data/
+
+# Downloaded vision models (downloaded via scripts/download_models.py)
+models/*.task
+models/*.tflite
+
+# Browser extension & Web UI node_modules
+browser-extension/node_modules/
+browser-extension/dist/
+browser-extension/.tsbuildinfo
+src/reading_tracker/presentation/web/node_modules/
+
+# macOS / IDEs
+.DS_Store
+.vscode/
+.idea/
