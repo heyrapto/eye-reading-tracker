@@ -353,6 +353,7 @@ export class CalibrationOverlay {
 
       const render = (cam: CameraStatusResponse | null, msg?: string): void => {
         const camOk = Boolean(cam?.running);
+        const pitchBlack = Boolean(cam && cam.running && cam.lighting_score < 0.02);
         const singleFace = Boolean(cam?.face_detected && cam.face_count === 1);
         const eyesOk = Boolean(cam && cam.eye_visibility >= 0.4 && !cam.blink_detected);
         const lightOk = Boolean(cam && cam.lighting_score >= 0.16);
@@ -366,16 +367,24 @@ export class CalibrationOverlay {
           <div style="display:flex;flex-direction:column;gap:8px;background:#0c0c0f;border:1px solid #222228;border-radius:12px;padding:12px;font-size:13px;">
             <div>${camOk ? "✅" : "🔴"} Camera feed: <strong>${camOk ? "Active" : cam?.camera_state ?? "Starting..."}</strong></div>
             <div>${singleFace ? "✅" : "🔴"} Face lock: <strong>${
-              !cam?.face_detected
-                ? "No face detected — look at screen"
-                : cam.face_count > 1
-                  ? "Multiple faces in frame"
-                  : "Single face centered"
+              pitchBlack
+                ? "Camera feed is black — uncover webcam / open lid"
+                : !cam?.face_detected
+                  ? "No face detected — look at screen"
+                  : cam.face_count > 1
+                    ? "Multiple faces in frame"
+                    : "Single face centered"
             }</strong></div>
             <div>${eyesOk ? "✅" : "🔴"} Eye landmarks: <strong>${
               cam?.blink_detected ? "Blink detected" : eyesOk ? "Clear & visible" : "Adjust angle / distance"
             }</strong></div>
-            <div>${lightOk ? "✅" : "🔴"} Lighting: <strong>${lightOk ? "Good" : "Too dim — brighten screen/room"}</strong></div>
+            <div>${lightOk ? "✅" : "🔴"} Lighting: <strong>${
+              pitchBlack
+                ? "Pitch black (0% luma — check webcam cover)"
+                : lightOk
+                  ? "Good"
+                  : "Too dim — brighten screen/room"
+            }</strong></div>
           </div>
           ${msg ? `<div style="font-size:12px;color:#fca5a5;">${msg}</div>` : ""}
           <div style="display:flex;gap:10px;margin-top:4px;">

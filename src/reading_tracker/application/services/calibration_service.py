@@ -29,6 +29,10 @@ if TYPE_CHECKING:
 
 def diagnose_eye_feature_issue(features: EyeFeatures) -> str | None:
     """Return a clear user-facing issue message when EyeFeatures are not usable."""
+    if features.lighting_score < 0.02:
+        return (
+            "Camera image is completely black — uncover your webcam or check its privacy shutter."
+        )
     if not features.face_detected:
         return "No face detected — center your face in front of the webcam."
     if features.face_count > 1:
