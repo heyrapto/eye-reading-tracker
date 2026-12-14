@@ -1039,11 +1039,26 @@ def _calibration_state_response(
     state = calibration_service.get_state()
     snap = coordinator.snapshot()
     profile = state.last_profile
+
+    live_issue = state.live_issue
+    if state.active:
+        if snap.camera_state != CameraState.RUNNING:
+            live_issue = (
+                snap.camera_error
+                or "Camera is not running — enable camera access to continue calibration."
+            )
+        elif state.last_feature_age_sec is None or state.last_feature_age_sec > 1.2:
+            live_issue = "Waiting for camera frames — ensure your webcam is unobstructed."
+
     return CalibrationStateResponse(
         active=state.active,
         current_point_index=state.current_point_index,
         collected_valid_samples=state.collected_valid_samples,
+        required_samples_per_point=state.required_samples_per_point,
         rejected_samples=state.rejected_samples,
+        point_ready=state.point_ready,
+        live_issue=live_issue,
+        error_message=state.last_error,
         targets=[
             CalibrationTargetSchema(
                 point_index=t.point_index,

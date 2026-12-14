@@ -27,7 +27,7 @@ export class CalibrationOverlay {
   public async run(
     initialState: CalibrationStateResponse,
     callbacks: CalibrationOverlayCallbacks,
-    options: { autoStartSession?: boolean; targetSamplesPerPoint?: number } = {},
+    options: { autoStartSession?: boolean } = {},
   ): Promise<void> {
     this.destroy();
     this.cancelled = false;
@@ -36,7 +36,6 @@ export class CalibrationOverlay {
     if (targets.length === 0) {
       return;
     }
-    const targetSamples = options.targetSamplesPerPoint ?? 8;
 
     const overlay = document.createElement("div");
     overlay.id = OVERLAY_ID;
@@ -44,7 +43,7 @@ export class CalibrationOverlay {
       position: "fixed",
       inset: "0",
       zIndex: "2147483647",
-      background: "rgba(5, 5, 7, 0.92)",
+      background: "rgba(5, 5, 7, 0.93)",
       color: "#ffffff",
       fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter', sans-serif",
       display: "flex",
@@ -56,7 +55,7 @@ export class CalibrationOverlay {
 
     const card = document.createElement("div");
     Object.assign(card.style, {
-      width: "min(440px, 90vw)",
+      width: "min(450px, 90vw)",
       background: "#141418",
       border: "1px solid #2b2b34",
       borderRadius: "20px",
@@ -68,12 +67,21 @@ export class CalibrationOverlay {
       textAlign: "left",
     });
 
-    const banner = document.createElement("div");
-    Object.assign(banner.style, {
+    const topStack = document.createElement("div");
+    Object.assign(topStack.style, {
       position: "fixed",
-      top: "24px",
+      top: "22px",
       left: "50%",
       transform: "translateX(-50%)",
+      display: "none",
+      flexDirection: "column",
+      alignItems: "center",
+      gap: "8px",
+      zIndex: "2147483647",
+    });
+
+    const banner = document.createElement("div");
+    Object.assign(banner.style, {
       padding: "10px 18px",
       borderRadius: "9999px",
       background: "rgba(20, 20, 24, 0.96)",
@@ -81,21 +89,67 @@ export class CalibrationOverlay {
       fontSize: "13px",
       fontWeight: "500",
       textAlign: "center",
-      display: "none",
-      pointerEvents: "none",
     });
+
+    const issueBox = document.createElement("div");
+    Object.assign(issueBox.style, {
+      display: "none",
+      padding: "10px 16px",
+      borderRadius: "14px",
+      background: "rgba(127, 29, 29, 0.92)",
+      border: "1px solid #ef4444",
+      color: "#fecaca",
+      fontSize: "13px",
+      fontWeight: "500",
+      alignItems: "center",
+      gap: "10px",
+      boxShadow: "0 12px 32px rgba(239, 68, 68, 0.25)",
+    });
+
+    const issueText = document.createElement("span");
+    const retryPointBtn = document.createElement("button");
+    retryPointBtn.textContent = "Retry Point";
+    Object.assign(retryPointBtn.style, {
+      border: "none",
+      borderRadius: "9999px",
+      padding: "5px 12px",
+      background: "#ffffff",
+      color: "#09090b",
+      fontSize: "12px",
+      fontWeight: "600",
+      cursor: "pointer",
+      display: "none",
+    });
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent = "Cancel";
+    Object.assign(cancelBtn.style, {
+      border: "1px solid rgba(255,255,255,0.28)",
+      borderRadius: "9999px",
+      padding: "5px 12px",
+      background: "transparent",
+      color: "#ffffff",
+      fontSize: "12px",
+      fontWeight: "500",
+      cursor: "pointer",
+    });
+    issueBox.appendChild(issueText);
+    issueBox.appendChild(retryPointBtn);
+    issueBox.appendChild(cancelBtn);
+
+    topStack.appendChild(banner);
+    topStack.appendChild(issueBox);
 
     const dot = document.createElement("div");
     Object.assign(dot.style, {
       position: "fixed",
-      width: "34px",
-      height: "34px",
+      width: "36px",
+      height: "36px",
       borderRadius: "9999px",
       background: "#7c5cff",
       border: "3px solid #ffffff",
       boxShadow: "0 0 24px rgba(124, 92, 255, 0.85)",
       transform: "translate(-50%, -50%)",
-      transition: "left 240ms ease, top 240ms ease, background 150ms ease",
+      transition: "left 240ms ease, top 240ms ease, background 140ms ease, box-shadow 140ms ease",
       display: "none",
       alignItems: "center",
       justifyContent: "center",
@@ -103,7 +157,7 @@ export class CalibrationOverlay {
 
     const dotCounter = document.createElement("span");
     Object.assign(dotCounter.style, {
-      fontSize: "10px",
+      fontSize: "11px",
       fontWeight: "700",
       color: "#050507",
     });
@@ -118,14 +172,20 @@ export class CalibrationOverlay {
     };
     window.addEventListener("keydown", onKeyDown, true);
 
+    cancelBtn.addEventListener("click", () => {
+      this.cancelled = true;
+      this.destroy();
+      void callbacks.onCancel();
+    });
+
     overlay.appendChild(card);
-    overlay.appendChild(banner);
+    overlay.appendChild(topStack);
     overlay.appendChild(dot);
     document.documentElement.appendChild(overlay);
     this.container = overlay;
 
     try {
-      // Stage 1: Real-time Camera & Face Readiness Test before dots start
+      // Stage 1: Real-time Camera & Face Readiness Test before points appear
       const ready = await this.runCameraCheckStage(card, callbacks.onPollCamera, () => {
         this.cancelled = true;
       });
@@ -137,10 +197,10 @@ export class CalibrationOverlay {
       }
 
       card.style.display = "none";
-      banner.style.display = "block";
+      topStack.style.display = "flex";
       dot.style.display = "flex";
 
-      // Stage 2: Real-time 9-point (+ validation) sample tracking
+      // Stage 2: Strict per-point capture with real-time red error feedback
       for (let i = 0; i < targets.length; i += 1) {
         if (this.cancelled) {
           return;
@@ -152,43 +212,89 @@ export class CalibrationOverlay {
         const phaseLabel = target.is_validation ? "Validation" : "Calibration";
         dot.style.left = `${target.target_x}px`;
         dot.style.top = `${target.target_y}px`;
-        dot.style.background = target.is_validation ? "#c4b5fd" : "#7c5cff";
-        dotCounter.textContent = "0";
+
+        let retryRequested = false;
+        retryPointBtn.onclick = () => {
+          retryRequested = true;
+        };
 
         await callbacks.onSelectPoint(target.point_index);
-
-        const startedAt = performance.now();
-        const maxWaitMs = 4200;
-        const minDisplayMs = 1150;
+        let pointStartedAt = performance.now();
+        let lastProgressAt = pointStartedAt;
+        let lastValidCount = 0;
 
         while (!this.cancelled) {
-          await new Promise<void>((r) => window.setTimeout(r, 160));
-          const elapsed = performance.now() - startedAt;
+          if (retryRequested) {
+            retryRequested = false;
+            await callbacks.onSelectPoint(target.point_index);
+            pointStartedAt = performance.now();
+            lastProgressAt = pointStartedAt;
+            lastValidCount = 0;
+            retryPointBtn.style.display = "none";
+          }
+
+          await new Promise<void>((r) => window.setTimeout(r, 150));
+          const now = performance.now();
+          const elapsed = now - pointStartedAt;
+
           let st: CalibrationStateResponse | null = null;
+          let pollError: string | null = null;
           try {
             st = await callbacks.onPollCalibrationState();
-          } catch {
-            st = null;
+          } catch (err) {
+            pollError = err instanceof Error ? err.message : "Lost connection to desktop app.";
           }
+
+          const required = st?.required_samples_per_point ?? initialState.required_samples_per_point ?? 8;
           const validCount = st?.collected_valid_samples ?? 0;
-          dotCounter.textContent = `${Math.min(validCount, targetSamples)}`;
-          const locked = validCount >= 2;
-          dot.style.background = locked
-            ? "#b5e642"
-            : target.is_validation
-              ? "#c4b5fd"
-              : "#7c5cff";
-
-          banner.textContent = `${phaseLabel} ${i + 1}/${targets.length} — ${
-            locked
-              ? `Tracking eyes (${validCount}/${targetSamples} samples)`
-              : "Look steadily at the circle..."
-          } (Esc to cancel)`;
-
-          if (elapsed >= minDisplayMs && validCount >= targetSamples) {
-            break;
+          if (validCount > lastValidCount) {
+            lastValidCount = validCount;
+            lastProgressAt = now;
           }
-          if (elapsed >= maxWaitMs) {
+
+          const stalledMs = now - lastProgressAt;
+          const liveIssue = pollError ?? st?.live_issue ?? null;
+          const hasIssue =
+            liveIssue !== null || (stalledMs > 1800 && validCount < required);
+
+          dotCounter.textContent = `${Math.min(validCount, required)}/${required}`;
+
+          if (hasIssue) {
+            // Turn dot RED and display the exact issue to the user
+            dot.style.background = "#ef4444";
+            dot.style.boxShadow = "0 0 28px rgba(239, 68, 68, 0.95)";
+            dotCounter.style.color = "#ffffff";
+            issueBox.style.display = "flex";
+            issueText.textContent =
+              liveIssue ??
+              `Cannot capture steady eye samples (${validCount}/${required}). Keep your eyes steadily on the red dot.`;
+            retryPointBtn.style.display = stalledMs > 3000 ? "inline-block" : "none";
+            banner.textContent = `${phaseLabel} ${i + 1}/${targets.length} — Issue detected, waiting for valid eye lock`;
+          } else {
+            issueBox.style.display = "none";
+            retryPointBtn.style.display = "none";
+            const locked = validCount > 0;
+            dot.style.background = locked
+              ? "#b5e642"
+              : target.is_validation
+                ? "#c4b5fd"
+                : "#7c5cff";
+            dot.style.boxShadow = locked
+              ? "0 0 26px rgba(181, 230, 66, 0.9)"
+              : "0 0 24px rgba(124, 92, 255, 0.85)";
+            dotCounter.style.color = "#050507";
+            banner.textContent = `${phaseLabel} ${i + 1}/${targets.length} — ${
+              locked
+                ? `Capturing eye samples (${validCount}/${required})`
+                : "Look directly at the circle..."
+            } (Esc to cancel)`;
+          }
+
+          // ONLY advance once we actually captured the required valid samples on this point!
+          if (st?.point_ready && validCount >= required && elapsed >= 900) {
+            dot.style.background = "#b5e642";
+            dotCounter.textContent = "✓";
+            await new Promise<void>((r) => window.setTimeout(r, 180));
             break;
           }
         }
@@ -199,16 +305,26 @@ export class CalibrationOverlay {
       }
 
       dot.style.display = "none";
-      banner.style.display = "none";
+      topStack.style.display = "none";
       card.style.display = "flex";
-      card.innerHTML = `<div style="font-size:15px;font-weight:600;">Computing holdout validation...</div>`;
+      card.innerHTML = `<div style="font-size:15px;font-weight:600;">Validating calibration on holdout points...</div>`;
 
       const finalState = await callbacks.onFinish();
+      if (!finalState.calibrated) {
+        await this.showFailureCard(
+          card,
+          finalState.error_message ??
+            "Calibration did not meet minimum accuracy. Ensure even lighting and hold steady on each dot.",
+          callbacks,
+        );
+        return;
+      }
+
       await this.showResultCard(card, finalState, callbacks, Boolean(options.autoStartSession));
     } catch (err) {
       if (!this.cancelled) {
         dot.style.display = "none";
-        banner.style.display = "none";
+        topStack.style.display = "none";
         card.style.display = "flex";
         const msg = err instanceof Error ? err.message : "Calibration failed";
         await this.showFailureCard(card, msg, callbacks);
@@ -239,7 +355,7 @@ export class CalibrationOverlay {
         const camOk = Boolean(cam?.running);
         const singleFace = Boolean(cam?.face_detected && cam.face_count === 1);
         const eyesOk = Boolean(cam && cam.eye_visibility >= 0.4 && !cam.blink_detected);
-        const lightOk = Boolean(cam && cam.lighting_score >= 0.18);
+        const lightOk = Boolean(cam && cam.lighting_score >= 0.16);
         const allReady = camOk && singleFace && eyesOk && lightOk;
 
         card.innerHTML = `
@@ -248,16 +364,18 @@ export class CalibrationOverlay {
             Center your face in front of the webcam before we run the 9-point eye calibration.
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;background:#0c0c0f;border:1px solid #222228;border-radius:12px;padding:12px;font-size:13px;">
-            <div>${camOk ? "✅" : "⏳"} Camera feed: <strong>${camOk ? "Active" : cam?.camera_state ?? "Starting..."}</strong></div>
-            <div>${singleFace ? "✅" : "⏳"} Face lock: <strong>${
+            <div>${camOk ? "✅" : "🔴"} Camera feed: <strong>${camOk ? "Active" : cam?.camera_state ?? "Starting..."}</strong></div>
+            <div>${singleFace ? "✅" : "🔴"} Face lock: <strong>${
               !cam?.face_detected
-                ? "Looking for face..."
-                : (cam.face_count > 1 ? "Multiple faces in frame" : "Single face centered")
+                ? "No face detected — look at screen"
+                : cam.face_count > 1
+                  ? "Multiple faces in frame"
+                  : "Single face centered"
             }</strong></div>
-            <div>${eyesOk ? "✅" : "⏳"} Eye landmarks: <strong>${
+            <div>${eyesOk ? "✅" : "🔴"} Eye landmarks: <strong>${
               cam?.blink_detected ? "Blink detected" : eyesOk ? "Clear & visible" : "Adjust angle / distance"
             }</strong></div>
-            <div>${lightOk ? "✅" : "⚠️"} Lighting: <strong>${lightOk ? "Good" : "Low light — brighten screen/room"}</strong></div>
+            <div>${lightOk ? "✅" : "🔴"} Lighting: <strong>${lightOk ? "Good" : "Too dim — brighten screen/room"}</strong></div>
           </div>
           ${msg ? `<div style="font-size:12px;color:#fca5a5;">${msg}</div>` : ""}
           <div style="display:flex;gap:10px;margin-top:4px;">
@@ -286,7 +404,7 @@ export class CalibrationOverlay {
             cam.face_count === 1 &&
             cam.eye_visibility >= 0.4 &&
             !cam.blink_detected &&
-            cam.lighting_score >= 0.18;
+            cam.lighting_score >= 0.16;
           steadyFrames = ready ? steadyFrames + 1 : 0;
           render(cam);
           if (steadyFrames >= 4) {
@@ -350,8 +468,8 @@ export class CalibrationOverlay {
   ): Promise<void> {
     await new Promise<void>((resolve) => {
       card.innerHTML = `
-        <div style="font-size:17px;font-weight:600;color:#fca5a5;">Calibration Needs Retry</div>
-        <div style="font-size:13px;color:#8e8e93;line-height:1.5;">${message}</div>
+        <div style="font-size:17px;font-weight:600;color:#fca5a5;">Calibration Issue</div>
+        <div style="font-size:13px;color:#fecaca;background:rgba(127,29,29,0.45);border:1px solid #ef4444;border-radius:12px;padding:12px;line-height:1.5;">${message}</div>
         <div style="display:flex;gap:10px;">
           <button id="rt-cal-retry" style="flex:1;border:none;border-radius:9999px;padding:10px 16px;background:#ffffff;color:#09090b;font-weight:600;cursor:pointer;">Try Again</button>
           <button id="rt-cal-close" style="border:1px solid #2b2b34;border-radius:9999px;padding:10px 14px;background:#1f1f24;color:#ffffff;font-weight:500;cursor:pointer;">Close</button>

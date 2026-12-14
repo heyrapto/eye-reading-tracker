@@ -92,8 +92,8 @@ class AppConfig(BaseSettings):
     calibration_polynomial_degree: int = 2
     calibration_ridge_alpha: float = 1.0
     min_calibration_confidence: float = MIN_CALIBRATION_CONFIDENCE
-    good_calibration_error_px: float = 65.0
-    fair_calibration_error_px: float = 120.0
+    good_calibration_error_px: float = 80.0
+    fair_calibration_error_px: float = 160.0
 
     # Gaze filtering
     gaze_ema_alpha: float = 0.35

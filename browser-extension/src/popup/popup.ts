@@ -198,7 +198,14 @@ async function proceedCalibration(autoStartSession = false): Promise<void> {
 }
 
 async function proceedStartSession(): Promise<void> {
-  if (!lastStatus?.activeState?.calibrated) {
+  // Always refresh live calibration state before deciding whether to run calibration
+  const latest = await sendPopupMsg<PopupStatusResult>({
+    type: "POPUP_GET_STATUS",
+    tabId: currentTabId,
+  });
+  renderStatus(latest);
+
+  if (!latest.activeState?.calibrated) {
     await proceedCalibration(true);
     return;
   }

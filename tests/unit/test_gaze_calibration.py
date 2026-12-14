@@ -214,3 +214,85 @@ def test_one_euro_filter_reduces_jitter_with_low_saccade_lag() -> None:
     # Fast saccade tracks closely without extreme lag
     saccade = euro.filter(0.16, 420.0)
     assert saccade > 200.0
+
+
+def test_calibration_service_diagnoses_live_issues_and_persists_calibrated_state() -> None:
+    from reading_tracker.application.services import CalibrationService, EventBus
+    from reading_tracker.domain.value_objects import CalibrationProfile
+
+    class _MemCalRepo:
+        def __init__(self) -> None:
+            self.profiles: list[CalibrationProfile] = []
+
+        def save(self, profile: CalibrationProfile) -> None:
+            self.profiles.append(profile)
+
+        def get_latest(self) -> CalibrationProfile | None:
+            return self.profiles[-1] if self.profiles else None
+
+        def get_by_id(self, calibration_id: str) -> CalibrationProfile | None:
+            return next((p for p in self.profiles if p.id == calibration_id), None)
+
+        def delete_all(self) -> int:
+            n = len(self.profiles)
+            self.profiles.clear()
+            return n
+
+    vp = ViewportDimensions(width=1280.0, height=800.0)
+    estimator = PolynomialGazeEstimator(min_calibration_confidence=0.35)
+    svc = CalibrationService(
+        calibrator=NinePointCalibrator(ridge_alpha=0.1),
+        gaze_estimator=estimator,
+        calibration_repo=_MemCalRepo(),
+        event_bus=EventBus(),
+        settle_sec=0.1,
+        min_samples_per_point=4,
+    )
+    state = svc.start_calibration(vp, include_validation_points=True)
+    assert state.required_samples_per_point == 4
+
+    # Diagnose missing face
+    no_face = EyeFeatures(
+        timestamp=1.0,
+        face_detected=False,
+        face_count=0,
+        face_confidence=0.0,
+        left_iris_rel_x=0.0,
+        left_iris_rel_y=0.0,
+        right_iris_rel_x=0.0,
+        right_iris_rel_y=0.0,
+        left_ear=0.0,
+        right_ear=0.0,
+        blink_detected=False,
+        head_yaw=0.0,
+        head_pitch=0.0,
+        head_roll=0.0,
+        head_center_x=0.0,
+        head_center_y=0.0,
+        head_scale=0.0,
+        eye_visibility=0.0,
+        lighting_score=0.8,
+    )
+    assert not svc.ingest_features(no_face)
+    assert svc.get_state().live_issue is not None
+    assert "No face" in (svc.get_state().live_issue or "")
+
+    # Feed valid samples across all 13 points
+    ts = 10.0
+    for target in state.targets:
+        svc.select_point(target.point_index)
+        for _ in range(7):
+            ts += 0.08
+            feat = _synthetic_eye_features_for_target(
+                target.target_x, target.target_y, vp, timestamp=ts
+            )
+            svc.ingest_features(feat)
+        assert svc.get_state().point_ready
+        assert svc.get_state().live_issue is None
+
+    profile = svc.finish_calibration()
+    assert estimator.is_calibrated
+    assert profile.metrics.confidence >= 0.35
+    # Verify loading profile for same viewport keeps calibrated=True
+    assert svc.load_compatible_profile(vp) is not None
+    assert estimator.is_calibrated

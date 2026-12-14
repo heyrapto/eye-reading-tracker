@@ -25,7 +25,7 @@ class AppSettingsRecord:
     camera_index: int = 0
     camera_fps: int = 15
     calibration_point_duration_sec: float = 1.4
-    min_calibration_confidence: float = 0.50
+    min_calibration_confidence: float = 0.35
     retain_article_text: bool = False
     enable_debug_traces: bool = False
     show_camera_preview: bool = False

@@ -90,7 +90,11 @@ export interface CalibrationStateResponse {
   active: boolean;
   current_point_index: number;
   collected_valid_samples: number;
+  required_samples_per_point: number;
   rejected_samples: number;
+  point_ready: boolean;
+  live_issue: string | null;
+  error_message: string | null;
   targets: CalibrationTargetSchema[];
   calibrated: boolean;
   calibration_quality: string | null;

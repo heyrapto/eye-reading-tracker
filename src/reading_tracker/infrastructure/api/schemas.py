@@ -225,7 +225,11 @@ class CalibrationStateResponse(StrictSchema):
     active: bool
     current_point_index: int
     collected_valid_samples: int
+    required_samples_per_point: int
     rejected_samples: int
+    point_ready: bool
+    live_issue: str | None
+    error_message: str | None
     targets: list[CalibrationTargetSchema]
     calibrated: bool
     calibration_quality: str | None

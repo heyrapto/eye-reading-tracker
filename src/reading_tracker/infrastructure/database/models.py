@@ -126,7 +126,7 @@ class SettingsRow(Base):
     calibration_point_duration_sec: Mapped[float] = mapped_column(
         Float, nullable=False, default=1.4
     )
-    min_calibration_confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.50)
+    min_calibration_confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.35)
     retain_article_text: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     enable_debug_traces: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     show_camera_preview: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

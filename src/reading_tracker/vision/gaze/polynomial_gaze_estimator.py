@@ -69,7 +69,7 @@ class PolynomialGazeEstimator:
         *,
         model_version: str = CALIBRATION_MODEL_VERSION,
         feature_extraction_version: str = FEATURE_EXTRACTION_VERSION,
-        min_calibration_confidence: float = 0.50,
+        min_calibration_confidence: float = 0.35,
         outside_margin_px: float = 80.0,
     ) -> None:
         self._model_version = model_version

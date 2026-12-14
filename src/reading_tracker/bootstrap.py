@@ -97,7 +97,9 @@ def build_application(config: AppConfig | None = None) -> ApplicationContainer:
     estimator = PolynomialGazeEstimator(
         model_version=cfg.calibration_model_version,
         feature_extraction_version=cfg.feature_extraction_version,
-        min_calibration_confidence=stored_settings.min_calibration_confidence,
+        min_calibration_confidence=min(
+            cfg.min_calibration_confidence, stored_settings.min_calibration_confidence
+        ),
     )
     calibrator = NinePointCalibrator(
         model_version=cfg.calibration_model_version,

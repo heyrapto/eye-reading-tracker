@@ -347,11 +347,11 @@ class NinePointCalibrator:
 
         diag = math.hypot(viewport.width, viewport.height)
         norm_err = mean_err / max(1.0, diag)
-        confidence = max(0.0, min(1.0, math.exp(-norm_err * 8.0)))
+        confidence = max(0.0, min(1.0, math.exp(-norm_err * 4.5)))
 
         if mean_err <= self._good_error_px and confidence >= 0.70:
             quality = TrackingQuality.GOOD
-        elif mean_err <= self._fair_error_px and confidence >= 0.50:
+        elif mean_err <= self._fair_error_px and confidence >= 0.45:
             quality = TrackingQuality.FAIR
         else:
             quality = TrackingQuality.POOR
