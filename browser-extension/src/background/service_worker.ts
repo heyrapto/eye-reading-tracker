@@ -8,6 +8,7 @@ import type {
   ActiveStateResponse,
   CalibrationStateResponse,
   CameraStatusResponse,
+  CreateDocumentRequest,
   DocumentResponse,
   ExtractedArticleSummary,
   LiveTrackingResponse,
@@ -102,6 +103,39 @@ async function sendToContent<T>(tabId: number, message: BackgroundToContentMessa
   return (await chrome.tabs.sendMessage(tabId, message)) as T;
 }
 
+async function ensureTabDocumentSynced(
+  tabId: number,
+  options: { forceRescan?: boolean; forceSync?: boolean } = {},
+): Promise<{
+  summary: ExtractedArticleSummary;
+  viewport: ViewportPayload;
+  document: DocumentResponse | null;
+}> {
+  const res = await sendToContent<{
+    summary: ExtractedArticleSummary;
+    viewport: ViewportPayload;
+    payload?: CreateDocumentRequest | null;
+  }>(tabId, {
+    type: "EXTRACT_ARTICLE",
+    forceRescan: Boolean(options.forceRescan),
+    includePayload: true,
+  });
+
+  tabSummaries.set(tabId, res.summary);
+  tabViewports.set(tabId, res.viewport);
+
+  let doc = tabDocuments.get(tabId) ?? null;
+  const { token } = await getStoredAuth();
+  if (token && res.payload && (options.forceSync || doc === null || options.forceRescan)) {
+    doc = await apiFetch<DocumentResponse>("/api/v1/documents", {
+      method: "POST",
+      body: res.payload,
+    });
+    tabDocuments.set(tabId, doc);
+  }
+  return { summary: res.summary, viewport: res.viewport, document: doc };
+}
+
 async function handlePopupMessage(msg: PopupToBackgroundMessage): Promise<unknown> {
   if (msg.type === "POPUP_PAIR") {
     const base = assertLoopbackUrl(msg.apiBaseUrl);
@@ -142,17 +176,19 @@ async function handlePopupMessage(msg: PopupToBackgroundMessage): Promise<unknow
       errorMsg = err instanceof Error ? err.message : "Desktop app unreachable";
     }
 
-    // Also probe article extraction on active tab if not yet cached
+    // Probe article extraction and sync to backend if backend doesn't have an active document yet
     let extraction = tabSummaries.get(msg.tabId) ?? null;
-    if (extraction === null) {
+    const needsBackendDoc = apiReachable && Boolean(auth.token) && activeState?.document === null;
+    if (extraction === null || needsBackendDoc) {
       try {
-        const res = await sendToContent<{
-          summary: ExtractedArticleSummary;
-          viewport: ViewportPayload;
-        }>(msg.tabId, { type: "EXTRACT_ARTICLE", forceRescan: false });
-        extraction = res.summary;
-        tabSummaries.set(msg.tabId, res.summary);
-        tabViewports.set(msg.tabId, res.viewport);
+        const synced = await ensureTabDocumentSynced(msg.tabId, {
+          forceRescan: false,
+          forceSync: needsBackendDoc,
+        });
+        extraction = synced.summary;
+        if (needsBackendDoc && synced.document && activeState) {
+          activeState = await apiFetch<ActiveStateResponse>("/api/v1/session/active");
+        }
       } catch {
         // Ignore restricted pages such as chrome://
       }
@@ -172,13 +208,11 @@ async function handlePopupMessage(msg: PopupToBackgroundMessage): Promise<unknow
   }
 
   if (msg.type === "POPUP_DETECT_ARTICLE") {
-    const res = await sendToContent<{
-      summary: ExtractedArticleSummary;
-      viewport: ViewportPayload;
-    }>(msg.tabId, { type: "EXTRACT_ARTICLE", forceRescan: true });
-    tabSummaries.set(msg.tabId, res.summary);
-    tabViewports.set(msg.tabId, res.viewport);
-    return res.summary;
+    const synced = await ensureTabDocumentSynced(msg.tabId, {
+      forceRescan: true,
+      forceSync: true,
+    });
+    return synced.summary;
   }
 
   if (msg.type === "POPUP_MANUAL_SELECT") {
@@ -201,17 +235,15 @@ async function handlePopupMessage(msg: PopupToBackgroundMessage): Promise<unknow
   }
 
   if (msg.type === "POPUP_START_CALIBRATION") {
-    const extractRes = await sendToContent<{
-      summary: ExtractedArticleSummary;
-      viewport: ViewportPayload;
-    }>(msg.tabId, { type: "EXTRACT_ARTICLE", forceRescan: false });
-    tabSummaries.set(msg.tabId, extractRes.summary);
-    tabViewports.set(msg.tabId, extractRes.viewport);
+    const synced = await ensureTabDocumentSynced(msg.tabId, {
+      forceRescan: false,
+      forceSync: true,
+    });
     activeTabId = msg.tabId;
 
     const calState = await apiFetch<CalibrationStateResponse>("/api/v1/calibration/start", {
       method: "POST",
-      body: { viewport: extractRes.viewport, include_validation_points: true },
+      body: { viewport: synced.viewport, include_validation_points: true },
     });
     await sendToContent(msg.tabId, {
       type: "START_CALIBRATION_OVERLAY",
@@ -222,17 +254,19 @@ async function handlePopupMessage(msg: PopupToBackgroundMessage): Promise<unknow
   }
 
   if (msg.type === "POPUP_START_SESSION") {
-    const extractRes = await sendToContent<{
-      summary: ExtractedArticleSummary;
-      viewport: ViewportPayload;
-    }>(msg.tabId, { type: "EXTRACT_ARTICLE", forceRescan: false });
-    tabSummaries.set(msg.tabId, extractRes.summary);
-    tabViewports.set(msg.tabId, extractRes.viewport);
-
-    const doc = tabDocuments.get(msg.tabId);
+    const synced = await ensureTabDocumentSynced(msg.tabId, {
+      forceRescan: false,
+      forceSync: true,
+    });
+    if (!synced.document) {
+      throw new Error(
+        synced.summary.message ??
+          "No article detected on this page. Use 'Select Area' to pick the article text.",
+      );
+    }
     const session = await apiFetch<SessionResponse>("/api/v1/sessions", {
       method: "POST",
-      body: { document_id: doc?.document_id ?? null },
+      body: { document_id: synced.document.document_id },
     });
     activeSession = session;
     activeTabId = msg.tabId;
@@ -318,10 +352,19 @@ async function handleContentMessage(
   }
 
   if (msg.type === "CALIBRATION_START_READING_AFTER" && tabId !== undefined) {
-    const doc = tabDocuments.get(tabId);
+    const synced = await ensureTabDocumentSynced(tabId, {
+      forceRescan: false,
+      forceSync: true,
+    });
+    if (!synced.document) {
+      throw new Error(
+        synced.summary.message ??
+          "No article detected on this page. Close this overlay and use 'Select Area' in the popup.",
+      );
+    }
     const session = await apiFetch<SessionResponse>("/api/v1/sessions", {
       method: "POST",
-      body: { document_id: doc?.document_id ?? null },
+      body: { document_id: synced.document.document_id },
     });
     activeSession = session;
     activeTabId = tabId;

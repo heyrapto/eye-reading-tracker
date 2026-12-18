@@ -10,8 +10,10 @@ import type {
 import type {
   CalibrationStateResponse,
   CameraStatusResponse,
+  CreateDocumentRequest,
   ExtractedArticleSummary,
   LiveTrackingResponse,
+  ViewportPayload,
 } from "../shared/types";
 
 declare global {
@@ -79,9 +81,30 @@ if (!window.__readingTrackerInjected) {
     wordHighlighter.destroy();
   }
 
-  function extractAndReport(forceRescan = false): ExtractedArticleSummary {
+  function buildDocumentPayload(): CreateDocumentRequest | null {
+    if (!articleRoot || !segmented || segmented.words.length === 0 || !lastSummary) {
+      return null;
+    }
+    return {
+      title: lastSummary.title,
+      url: window.location.href,
+      paragraphs: segmented.paragraphs,
+      words: segmented.words,
+      viewport: captureViewportPayload(),
+    };
+  }
+
+  function extractArticleOnly(forceRescan = false): {
+    summary: ExtractedArticleSummary;
+    viewport: ViewportPayload;
+    payload: CreateDocumentRequest | null;
+  } {
     if (!forceRescan && lastSummary && segmented && articleRoot && document.contains(articleRoot)) {
-      return lastSummary;
+      return {
+        summary: lastSummary,
+        viewport: captureViewportPayload(),
+        payload: buildDocumentPayload(),
+      };
     }
 
     const detection = detectArticleContainer(document, manualRoot);
@@ -97,7 +120,11 @@ if (!window.__readingTrackerInjected) {
         paragraphCount: 0,
         message: "No article container detected automatically. Use 'Select Area' to choose manually.",
       };
-      return lastSummary;
+      return {
+        summary: lastSummary,
+        viewport: captureViewportPayload(),
+        payload: null,
+      };
     }
 
     articleRoot = detection.root;
@@ -112,7 +139,11 @@ if (!window.__readingTrackerInjected) {
         paragraphCount: 0,
         message: "Detected container had no readable words.",
       };
-      return lastSummary;
+      return {
+        summary: lastSummary,
+        viewport: captureViewportPayload(),
+        payload: null,
+      };
     }
 
     const viewport = captureViewportPayload();
@@ -127,22 +158,26 @@ if (!window.__readingTrackerInjected) {
 
     observeArticleMutations(articleRoot);
 
-    void sendToBackground({
-      type: "ARTICLE_EXTRACTED",
-      summary: lastSummary,
-      payload: {
-        title: detection.title,
-        url: window.location.href,
-        paragraphs: segmented.paragraphs,
-        words: segmented.words,
-        viewport,
-      },
-    });
-
     if (activeSessionId !== null) {
       scheduleLayoutUpdate();
     }
-    return lastSummary;
+    return {
+      summary: lastSummary,
+      viewport,
+      payload: buildDocumentPayload(),
+    };
+  }
+
+  function extractAndReport(forceRescan = false): ExtractedArticleSummary {
+    const res = extractArticleOnly(forceRescan);
+    if (res.payload !== null) {
+      void sendToBackground({
+        type: "ARTICLE_EXTRACTED",
+        summary: res.summary,
+        payload: res.payload,
+      });
+    }
+    return res.summary;
   }
 
   function pushLayoutSnapshot(sessionId: string): void {
@@ -324,8 +359,12 @@ if (!window.__readingTrackerInjected) {
 
   chrome.runtime.onMessage.addListener((message: BackgroundToContentMessage, _sender, sendResponse) => {
     if (message.type === "EXTRACT_ARTICLE") {
-      const summary = extractAndReport(Boolean(message.forceRescan));
-      sendResponse({ summary, viewport: captureViewportPayload() });
+      const extracted = extractArticleOnly(Boolean(message.forceRescan));
+      sendResponse({
+        summary: extracted.summary,
+        viewport: extracted.viewport,
+        payload: message.includePayload ? extracted.payload : undefined,
+      });
       return true;
     }
     if (message.type === "ENTER_MANUAL_SELECTION") {

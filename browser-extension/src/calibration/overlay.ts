@@ -447,20 +447,51 @@ export class CalibrationOverlay {
           <div><div style="font-size:11px;color:#8e8e93;">Mean Error</div><strong>${errPx}</strong></div>
           <div><div style="font-size:11px;color:#8e8e93;">Confidence</div><strong>${confPct}</strong></div>
         </div>
+        <div id="rt-cal-result-err" style="display:none;font-size:12px;color:#fecaca;background:rgba(127,29,29,0.55);border:1px solid #ef4444;border-radius:10px;padding:10px;line-height:1.45;"></div>
         <div style="display:flex;gap:10px;">
-          <button id="rt-cal-start" style="flex:1;border:none;border-radius:9999px;padding:10px 16px;background:#ffffff;color:#09090b;font-weight:600;cursor:pointer;">${
-            autoStartSession ? "Start Reading Now →" : "Done"
-          }</button>
+          ${
+            callbacks.onStartReadingAfter
+              ? `<button id="rt-cal-start" style="flex:1;border:none;border-radius:9999px;padding:10px 16px;background:#ffffff;color:#09090b;font-weight:600;cursor:pointer;">Start Reading Now →</button>`
+              : ""
+          }
           <button id="rt-cal-retry" style="border:1px solid #2b2b34;border-radius:9999px;padding:10px 14px;background:#1f1f24;color:#ffffff;font-weight:500;cursor:pointer;">Recalibrate</button>
+          ${
+            !autoStartSession
+              ? `<button id="rt-cal-done" style="border:1px solid #2b2b34;border-radius:9999px;padding:10px 14px;background:#1f1f24;color:#ffffff;font-weight:500;cursor:pointer;">Done</button>`
+              : ""
+          }
         </div>
       `;
 
-      card.querySelector("#rt-cal-start")?.addEventListener("click", async () => {
-        if (autoStartSession && callbacks.onStartReadingAfter) {
-          await callbacks.onStartReadingAfter();
+      const startBtn = card.querySelector("#rt-cal-start") as HTMLButtonElement | null;
+      const errBox = card.querySelector("#rt-cal-result-err") as HTMLDivElement | null;
+
+      startBtn?.addEventListener("click", async () => {
+        if (!callbacks.onStartReadingAfter) {
+          resolve();
+          return;
         }
-        resolve();
+        startBtn.disabled = true;
+        startBtn.textContent = "Starting session...";
+        if (errBox) {
+          errBox.style.display = "none";
+        }
+        try {
+          await callbacks.onStartReadingAfter();
+          resolve();
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Could not start reading session.";
+          if (errBox) {
+            errBox.textContent = msg;
+            errBox.style.display = "block";
+          }
+          startBtn.disabled = false;
+          startBtn.textContent = "Start Reading Now →";
+        }
       });
+
+      card.querySelector("#rt-cal-done")?.addEventListener("click", () => resolve());
+
       card.querySelector("#rt-cal-retry")?.addEventListener("click", async () => {
         resolve();
         if (callbacks.onRecalibrate) {

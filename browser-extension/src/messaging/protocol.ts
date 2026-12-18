@@ -31,7 +31,7 @@ export type ContentToBackgroundMessage =
   | { type: "POLL_LIVE_TRACKING"; sessionId: string };
 
 export type BackgroundToContentMessage =
-  | { type: "EXTRACT_ARTICLE"; forceRescan?: boolean }
+  | { type: "EXTRACT_ARTICLE"; forceRescan?: boolean; includePayload?: boolean }
   | { type: "ENTER_MANUAL_SELECTION" }
   | { type: "SET_ACTIVE_SESSION"; sessionId: string | null }
   | { type: "REQUEST_LAYOUT_SNAPSHOT"; sessionId: string }

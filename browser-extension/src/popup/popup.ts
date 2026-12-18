@@ -290,10 +290,15 @@ startBtn.addEventListener("click", async () => {
     showCameraConsentPrompt("start", lastStatus?.activeState?.os_permission_status ?? "not_determined");
     return;
   }
+  startBtn.disabled = true;
+  startBtn.textContent = "Starting...";
   try {
     await proceedStartSession();
   } catch (err) {
     showError(err instanceof Error ? err.message : "Failed to start session");
+  } finally {
+    startBtn.textContent = "Start Reading";
+    startBtn.disabled = false;
   }
 });
 
